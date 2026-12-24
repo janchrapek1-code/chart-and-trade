@@ -1,0 +1,12 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+config.env
+*.db
+*.db-shm
+*.db-wal
+exports/
+before.json
+after.json

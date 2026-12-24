@@ -1,0 +1,845 @@
+:root {
+  color-scheme: dark;
+  --bg: #11151c; --panel: #181d27; --line: #2a3140; --text: #dde3ee; --muted: #8e99ad;
+  --accent: #5b9dff; --buy: #2fb380; --sell: #ef6461; --warn: #e5b454; --buy-light: #9af2c6; --sell-light: #ffb9b4;
+  --on: #24406b; --buy-bg: #1c5c45; --sell-bg: #6e2b2d; --row: #222b3b; --message: #2b3346;
+  --stop: #673ab7; --profit: #3b82f6; --stop-text: #9575cd; --margin-stop-text: #ba68c8; --profit-text: #6ea8ff; --alarm: #f59e0b; --alarm-frame: #f59e0b; --manual-frame: #22d3ee;
+}
+:root {
+  --col-yellow: #f5d442; --col-orange: #ff9800; --col-pink: #f06ba8; --col-light-green: #9ccc65; --col-cyan: #00bcd4;
+  /* Icons of the MA and W columns and the chart's swing marks (the same colours: the user's wish, 2026-12-19) */
+  --icon-yellow: var(--col-yellow); --icon-orange: var(--col-orange); --icon-pink: var(--col-pink); --icon-light-green: var(--col-light-green);
+}
+:root[data-theme='light'] {
+  /* As text and icons: 4.5 : 1 on every row (readableOnLight() in components/theme.ts) */
+  --col-yellow: #735f06; --col-orange: #8f5500; --col-pink: #bd1361; --col-light-green: #4a6c24; --col-cyan: #006d7b;
+  /* Icons need no 4.5 : 1, and the text shades looked as dark as red and green (the user's wishes, 2026-12-19): yellow the
+     user's #ffc90e, orange the eye squares', pink lighter than the red, light green the R squares' fill (55 % of --buy in white) */
+  --icon-yellow: #ffc90e; --icon-orange: #ff9800; --icon-pink: #ec4f96; --icon-light-green: #7eb9a4;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #ffffff; --panel: #f4f6fa; --line: #cdd4e0; --text: #1a2233; --muted: #5d6880;
+  --accent: #2a6fdb; --buy: #14805a; --sell: #c93a37; --warn: #8f6200; --buy-light: #2f9c74; --sell-light: #df615e; --alarm-frame: #b86700; --manual-frame: #0092a5; --stop-text: #673ab7; --margin-stop-text: #9c27b0; --profit-text: #1d5fd1;
+  --on: #cfe0fb; --buy-bg: #bfe8d8; --sell-bg: #f8cfce; --row: #e2e8f3; --message: #ffffff;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
+button, input, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+/* Its hint is found by place (components/Hints.tsx), as browsers send disabled controls no mouse events alike */
+:disabled[title], :disabled[data-hint] { pointer-events: none; }
+button[aria-pressed='true'] { background: var(--on); border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.buy { background: var(--buy-bg); border-color: var(--buy); }
+button.sell { background: var(--sell-bg); border-color: var(--sell); }
+button.plain { background: none; border-color: transparent; padding: 2px 6px; }
+h2 { font-size: 13px; margin: 0; }
+
+/* --watch-extra: the room of the watchlist's added columns, so that names keep theirs (components/Watchlist.tsx) */
+.app { display: grid; height: 100vh; grid-template: auto minmax(0, 1fr) 5px min(var(--bottom), 60vh) / minmax(0, 1fr) 5px min(calc(var(--side) + var(--watch-extra, 0px)), 60vw); }
+.app.no-side { grid-template-columns: minmax(0, 1fr) 0 0; }
+.app.no-bottom { grid-template-rows: auto minmax(0, 1fr) 0 0; }
+.splitter { background: var(--line); touch-action: none; }
+.splitter:hover, .splitter:active { background: var(--accent); }
+.splitter.right { grid-area: 2 / 2 / 3 / 3; cursor: ew-resize; }
+/* The lower panel takes the whole width, below the side panel too (the user's wish, 2026-12-21) */
+.splitter.bottom { grid-area: 3 / 1 / 4 / 4; cursor: ns-resize; }
+.panel-toggle { line-height: 0; padding: 6px 7px; }
+.topbar { --bar-row: 28px; --bar-gap: 14px; grid-column: 1 / -1; display: flex; align-items: center; gap: 6px var(--bar-gap); padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.topbar > * { flex: none; }
+.topbar .symbol { flex: 0 1 auto; min-width: 70px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+/* As the watchlist's names, only bigger */
+.topbar .ticker-name.long { color: var(--buy); }
+.topbar .ticker-name.short { color: var(--sell); }
+.topbar .ticker-name.long.no-leverage { color: var(--buy-light); }
+.topbar .ticker-name.short.no-leverage { color: var(--sell-light); }
+.topbar .ticker-name.ordered { font-weight: 700; }
+/* The only place with the name: it is trimmed before the ticker, but never hidden */
+/* The starred indicators give way after the name and long before the ticker. The first line is all that can be seen, and the empty item lets even the
+   first one leave it whole. */
+.topbar > .wide { column-gap: 3px; flex: 0 100000 auto; min-width: 0; height: var(--bar-row); flex-wrap: wrap; align-content: flex-start; row-gap: 12px; overflow: clip; }
+.topbar > .wide::before { content: ''; width: 0; height: var(--bar-row); margin-right: -3px; }
+.topbar .wide > * { flex: none; height: var(--bar-row); box-sizing: border-box; }
+.topbar .indicator { display: flex; }
+.topbar .set.wide .indicator .switch { padding-inline: 5px; }
+/* The arrow to all indicators stays by the starred ones */
+.topbar > .all-indicators { margin-left: calc(2px - var(--bar-gap)); }
+.topbar .all-indicators summary { display: flex; align-items: center; box-sizing: border-box; height: var(--bar-row); padding-inline: 2px; }
+.topbar .all-indicators summary::after { content: none; }
+.indicator-list .pin { color: var(--muted); }
+.indicator-list .pin[aria-pressed='true'] { color: var(--warn); background: none; }
+/* So large that the indicators lose nothing while the name can give: a hundredth of a pixel would hide the last one */
+.topbar .name { flex: 0 10000000000 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tickers { width: min(560px, 94vw); padding: 0; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.tickers::backdrop { background: #0009; }
+.tickers-body { display: flex; flex-direction: column; gap: 8px; height: min(520px, 80vh); padding: 12px; }
+.tickers-body .panel-head { margin: 0; }
+.tickers-body .set { flex-wrap: wrap; }
+.tickers-body input { padding: 8px; font-size: 15px; }
+.tickers p { margin: 0; }
+.tickers ul { flex: 0 1 auto; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.tickers li { display: flex; gap: 10px; padding: 7px 8px; border-radius: 5px; cursor: pointer; }
+.tickers li[aria-selected='true'] { background: var(--on); }
+.tickers li b { width: 80px; overflow-wrap: anywhere; }
+.tickers li .grow { flex: 1; min-width: 0; }
+.tickers li .state { width: 78px; text-align: right; }
+textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; resize: vertical; }
+.note-text { max-height: 260px; padding: 6px 8px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; cursor: text; }
+.note-text a { color: var(--accent); }
+.notes { display: grid; align-content: start; gap: 10px; max-height: 420px; overflow-y: auto; }
+.notes h3 { margin: 0; font-size: 12px; color: var(--muted); }
+.notes > p { margin: 0; }
+.note-search { width: 100%; margin-bottom: 8px; }
+.note-head .star.on { color: var(--icon-yellow); }
+.note-move { display: flex; gap: 4px; margin-bottom: 4px; }
+.note-move input { flex: 1; min-width: 0; }
+.tickers .notes { max-height: none; }
+.tickers-body > .grow { flex: 1; min-height: 0; }
+.note-head { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; margin-bottom: 3px; overflow-wrap: anywhere; }
+.note-head .actions { margin-left: auto; }
+.import ol { margin: 0; padding-left: 20px; }
+.import a { color: var(--accent); }
+.import ul { list-style: disc; padding-left: 20px; }
+.tickers.tickers .import li { display: list-item; padding: 2px 0; cursor: auto; }
+.set { display: flex; gap: 4px; align-items: center; }
+.set input { width: 120px; }
+.set input[type='checkbox'], .menu input { width: auto; }
+input[type='color'] { width: 34px !important; height: 27px; padding: 2px; }
+.menu { position: relative; }
+.menu summary { padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); cursor: pointer; list-style: none; }
+.menu summary::after { content: ' ▾'; }
+.menu > div { position: absolute; z-index: 10; top: 100%; left: 0; margin-top: 4px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; white-space: nowrap; outline: none; }
+.menu label { display: block; padding: 3px 0; }
+/* Without a size while closed, so that Menu.tsx hears of every opening */
+.topbar .menu:not([open]) > div { display: none; }
+.topbar .menu > div { position: fixed; inset: auto; box-sizing: border-box; max-width: calc(100% - 16px); max-height: calc(100vh - 60px); overflow-y: auto; }
+.set.end { margin-left: auto; }
+.topbar .show button { display: flex; align-items: center; gap: 5px; height: var(--bar-row); }
+/* The menu of intervals: a chevron, folding sections, and stars for those in the top bar */
+.topbar .lists-menu summary { display: flex; align-items: center; box-sizing: border-box; height: var(--bar-row); padding-inline: 2px; }
+/* The ticker's buttons lie together, which is the room that Add to watchlist needs */
+.topbar > .symbol { margin-right: calc(2px - var(--bar-gap)); padding-inline: 4px; }
+.topbar > .lists-menu { margin-right: calc(2px - var(--bar-gap)); }
+.topbar > .lists-menu + button { padding-inline: 3px; }
+.lists-menu summary::after { content: none; }
+.lists-menu summary:hover { border-color: var(--accent); }
+.topbar .lists-menu > div { width: 310px; padding: 6px 10px 8px 4px; }
+.lists-menu h2 { margin: 0; padding: 2px 6px 6px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
+.lists-menu .list-row { display: flex; align-items: center; }
+.lists-menu .fold { flex: none; box-sizing: border-box; width: 22px; padding: 0; text-align: center; }
+.topbar .lists-menu label { display: flex; align-items: center; flex: none; padding: 4px 4px 4px 2px; cursor: pointer; }
+.topbar .lists-menu .part { display: flex; align-items: center; padding-left: 22px; }
+/* A name shows its list or section in the watchlist, the box ticks it */
+.topbar .lists-menu .list-name { flex: 1; min-width: 0; padding: 4px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.lists-menu label:hover, .lists-menu .list-name:hover { background: var(--on); }
+/* Buttons being dragged into another order (components/dragOrder.ts) */
+/* Things that can be dragged into another order: the hand, and no text selection while dragging (the user's wish, 2026-12-19) */
+[data-order] { cursor: pointer; user-select: none; }
+[data-order].dragged { opacity: 0.5; }
+[data-order].drop-before { box-shadow: inset 2px 0 var(--accent); }
+[data-order].drop-after { box-shadow: inset -2px 0 var(--accent); }
+[data-order].drop-above { box-shadow: inset 0 2px var(--accent); }
+[data-order].drop-below { box-shadow: inset 0 -2px var(--accent); }
+.topbar .lists-menu .more-sections { display: block; width: 100%; padding: 4px 2px 4px 46px; color: var(--accent); text-align: left; }
+.lists-menu input { flex: none; margin: 0; }
+.interval-menu { align-self: stretch; }
+.interval-menu summary { display: flex; align-items: center; gap: 5px; height: 100%; padding-inline: 5px; }
+/* Says the interval in use where the menu is all there is */
+.interval-menu .current-interval { display: none; }
+.interval-menu summary::after { content: none; }
+.interval-menu[open] summary svg { rotate: 180deg; }
+.interval-menu summary:hover { border-color: var(--accent); }
+.topbar .interval-menu > div { width: 210px; padding: 4px 0; }
+.interval-menu section + section { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.topbar .interval-menu button { border: 0; border-radius: 0; background: none; }
+.topbar .interval-menu .fold { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 5px 12px; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+.interval-menu .fold[aria-expanded='true'] svg { rotate: 180deg; }
+.interval-menu .row { display: flex; }
+.interval-menu .row:hover, .interval-menu .row.current { background: var(--on); }
+.topbar .interval-menu .choose { flex: 1; padding: 6px 12px; text-align: left; }
+.topbar .interval-menu .favourite { flex: none; width: 38px; padding: 0; color: var(--warn); font-size: 15px; }
+.topbar .interval-menu .favourite[aria-pressed='false'] { color: var(--muted); opacity: 0; }
+.topbar .interval-menu .row:is(:hover, :focus-within) .favourite { opacity: 1; }
+@media (hover: none) { .topbar .interval-menu .favourite[aria-pressed='false'] { opacity: 1; } }
+.mode { padding: 2px 8px; border: 1px solid var(--warn); border-radius: 5px; color: var(--warn); background: none; }
+.mode.real { color: var(--sell); border-color: var(--sell); }
+.menu.right > div { left: auto; right: 0; }
+.nav { gap: 2px; }
+.nav button { padding: 2px 7px; }
+.notifications summary { position: relative; display: flex; align-items: center; padding: 4px 7px; }
+.notifications summary::after { content: none; }
+.notifications .badge { position: absolute; top: -7px; right: -8px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--tone); color: var(--tone-text, #fff); font-size: 10px; line-height: 16px; text-align: center; }
+/* Purple for a stop loss reached, orange for alarms, alerts and levels close to being reached, green for a take profit, else blue (the user's wish, 2026-12-19) */
+.tone-info { --tone: var(--accent); }
+.tone-sl { --tone: var(--stop); }
+.tone-alert { --tone: var(--alarm-frame); --tone-text: #000; }
+.tone-tp { --tone: var(--buy); }
+/* White digits were 2.7:1 on the dark theme's green and blue, black are 7.7 */
+:is(.tone-tp, .tone-info) { --tone-text: #000; }
+:root[data-theme='light'] :is(.tone-tp, .tone-info) { --tone-text: #fff; }
+:is(.notifications, .notices) li.new { background: color-mix(in srgb, var(--tone) 13%, transparent); }
+:is(.notifications, .notices) .plain.link { padding: 0; color: var(--accent); }
+.alerts.notices { display: block; width: min(460px, calc(100vw - 24px)); border-color: var(--line); }
+.alerts.notices ul { margin: 0; max-height: calc(60vh - 90px); }
+.alerts.notices li:first-child { border-top: none; }
+.alerts.notices .notices-head { cursor: move; user-select: none; touch-action: none; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+:is(.notifications, .notices) .gear { flex: none; font-size: 15px; }
+.notice-settings td:not(:first-child), .notice-settings th:not(:first-child) { text-align: center; }
+.notice-settings td:first-child { white-space: normal; }
+.alerts.notices .notices-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.notifications > div { width: min(560px, 92vw); white-space: normal; }
+:is(.notifications, .notices) ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(60vh, 520px); overflow-y: auto; }
+:is(.notifications, .notices) li { display: grid; gap: 2px; padding: 6px 4px; border-top: 1px solid var(--line); }
+:is(.notifications, .notices) li.new { border-left: 3px solid var(--tone, var(--accent)); padding-left: 6px; }
+.notifications-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+:is(.notifications, .notices) li .line { display: flex; align-items: flex-start; gap: 6px; }
+:is(.notifications, .notices) li .line > button:first-child, :is(.notifications, .notices) li .line > span { flex: 1; display: flex; align-items: center; gap: 4px; padding: 0; text-align: left; }
+:is(.notifications, .notices) li.new .line > button:first-child, :is(.notifications, .notices) li.new .line > span { font-weight: 600; }
+:is(.notifications, .notices) li:not(.new) .line { color: var(--muted); }
+:is(.notifications, .notices) .mark { flex: none; padding: 0 4px; color: var(--accent); }
+:is(.notifications, .notices) li a { color: var(--accent); text-decoration: none; }
+.main { grid-area: 2 / 1 / 3 / 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tab { padding: 5px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.zacks { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+.zacks button { padding-inline: 0; border-width: 0 0 2px; border-radius: 0; background: none; }
+.zacks a { color: inherit; text-decoration: none; }
+.zacks a:hover, .zacks button:hover { color: var(--text); }
+.zacks b:not(.zr) { color: var(--text); }
+.menu .group { display: grid; gap: 5px; justify-items: start; padding: 8px 0; border-top: 1px solid var(--line); }
+.menu .group:first-child { padding-top: 0; border-top: 0; }
+.menu .group label { padding: 0; }
+.menu .group a { color: var(--accent); text-decoration: none; }
+.menu .set input { width: 150px; padding: 2px 6px; }
+.indicator-list { display: flex; width: max-content; max-width: calc(100vw - 48px); align-items: flex-start; gap: 4px 22px; }
+.indicator-list > div + div { border-left: 1px solid var(--line); padding-left: 22px; }
+@media (max-width: 560px) {
+  .indicator-list { flex-wrap: wrap; }
+  .indicator-list > div + div { border-left: 0; padding-left: 0; }
+}
+.indicator-list > div { display: grid; gap: 3px; justify-items: stretch; }
+.indicator-list i { margin-top: 4px; font-style: normal; font-size: 11px; color: var(--muted); }
+.indicator-list .row-of-indicator { display: flex; align-items: stretch; }
+.indicator-list .switch { flex: 1; padding: 2px 8px; text-align: left; }
+.indicator-list .pin, .indicator-list .star, .indicator-list .eye { flex: none; width: 24px; padding: 0; line-height: 1; }
+.indicator-list .eye { background: none; }
+/* Every eye: yellow while open, grey while crossed out */
+.eye-icon { color: var(--warn); }
+.eye-icon.shut { color: var(--muted); }
+.indicator-list .star { color: var(--muted); font-size: 14px; background: none; }
+.indicator-list .star[aria-pressed='true'] { color: var(--warn); }
+.indicator-list .setting { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.indicator-list .setting input, .indicator-list .setting select { width: 120px; padding: 1px 6px; }
+.indicator-list .setting input[aria-label^='Gaussian'], .indicator-list .setting select { width: 70px; }
+.menu .zacks .tab { padding-block: 0; }
+.workspace { display: flex; flex: 1; min-height: 0; }
+.tools { flex: none; display: grid; align-content: start; padding: 4px; border-right: 1px solid var(--line); background: var(--panel); }
+.tools button { display: block; min-height: 0; padding: 0 1px; border-color: transparent; background: none; line-height: 0; }
+.tools button[aria-pressed='true'] { background: var(--on); }
+.tools .tool-buy { color: var(--buy); }
+.tools .tool-sellShort { color: var(--sell); }
+.tools .tool-stopLoss { color: var(--stop); }
+.tools .tool-takeProfit { color: var(--profit); }
+.tools .tool-target { color: #00bcd4; }
+.tools .tool-alarm { color: var(--alarm); }
+/* Room for the A and L buttons, in the corner below the price axis */
+.scale { position: absolute; z-index: 5; right: 3px; bottom: 3px; display: flex; gap: 2px; background: var(--bg); border-radius: 4px; }
+.scale button { width: 22px; height: 20px; padding: 0; font-size: 11px; line-height: 1; }
+.scale .adj { width: 32px; }
+/* While the date label under the mouse would be behind them. Not display: none, as their place is still needed */
+.scale.covering { visibility: hidden; }
+.scale.covering .go-to { visibility: visible; }
+.scale .go-to { position: absolute; right: 0; bottom: 24px; display: flex; gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.scale .go-to button { width: auto; height: auto; padding: 2px 8px; }
+/* The prices of one bar, in the corner of the chart; a selected drawing's bar covers it */
+.legend { position: absolute; z-index: 3; top: 6px; left: 8px; max-width: calc(100% - 100px); font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+.legend i { margin-right: 3px; font-style: normal; color: var(--muted); }
+/* They wrap only where they don't fit, which doesn't depend on the bar */
+.legend .values { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-bottom: 2px; white-space: nowrap; }
+.legend .slot { display: inline-grid; }
+.legend .slot > span, .legend .slot::after { grid-area: 1 / 1; white-space: pre; }
+.legend .slot::after { content: attr(data-room); visibility: hidden; }
+/* A line each that never wraps, so that the next one's buttons stay where they are */
+.legend .compared { white-space: nowrap; }
+.legend .compared button { width: 20px; height: 18px; margin-right: 2px; padding: 0; vertical-align: middle; font-size: 11px; color: inherit; pointer-events: auto; }
+.legend .compared svg { vertical-align: middle; }
+.legend .studied { display: flex; flex-wrap: wrap; gap: 0 8px; margin-top: 2px; white-space: nowrap; }
+.legend .hidden-line { opacity: 0.5; }
+.legend .up { color: var(--buy); }
+.legend .down { color: var(--sell); }
+.outlier { position: absolute; z-index: 5; width: 20px; height: 20px; padding: 0; font-size: 12px; line-height: 1; color: #ff9f2e; border-color: #ff9f2e; border-radius: 10px; }
+/* While drawing groups are hidden on the ticker (the user's wish, 2026-12-19) */
+.hidden-groups { position: absolute; z-index: 4; display: flex; align-items: center; gap: 3px; padding: 1px 4px; font-size: 11px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+.pane-buttons { position: absolute; z-index: 4; display: flex; gap: 2px; opacity: 0; }
+.chart-area:hover .pane-buttons, .season:hover .pane-buttons, .pane-buttons:focus-within { opacity: 1; }
+.pane-buttons button { width: 22px; height: 18px; padding: 0; font-size: 11px; line-height: 1; }
+@media (hover: none) { .pane-buttons { opacity: 1; } }
+.chart-area { position: relative; flex: 1; min-width: 0; min-height: 0; }
+/* The price chart and, below it, a chart with an axis of its own (seasonality) */
+.chart-column { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+/* Small charts of the watchlist's tickers, over the chart */
+.mini-charts { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--bg); }
+.mini-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.mini-bar label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+.mini-bar button { margin-left: auto; }
+.mini-grid { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 8px; padding: 8px; }
+.mini-grid h3 { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; }
+.mini { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; cursor: pointer; }
+.mini:hover { border-color: var(--accent); }
+.mini-head { display: flex; align-items: center; gap: 8px; padding: 3px 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mini-head .ticker { display: inline-flex; align-items: center; gap: 6px; min-width: 0; margin-right: auto; font-weight: 600; }
+.mini-head .up { color: var(--buy); }
+.mini-head .down { color: var(--sell); }
+.mini-plot { position: relative; height: 210px; display: flex; align-items: center; justify-content: center; font-size: 12px; text-align: center; }
+.mini-canvas { position: absolute; inset: 0; }
+.mini-again { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); }
+.zacks-history tbody tr { cursor: pointer; }
+.zacks-history tbody tr:hover, .zacks-history tbody tr.picked { background: var(--panel); }
+.zacks-history tr.picked td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.zacks-history td button { padding: 0; }
+.mini-back { position: absolute; z-index: 7; left: 50%; bottom: 34px; transform: translateX(-50%); }
+.season { position: relative; flex: 0 0 34%; min-height: 120px; border-top: 1px solid var(--line); }
+.season-chart { position: absolute; inset: 0; }
+.season-legend { position: absolute; z-index: 3; top: 4px; left: 8px; right: 90px; pointer-events: none; font-size: 12px; }
+.season-values { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; }
+.season-values .now { color: var(--accent, #5b9dff); }
+.season-values .near { text-decoration: underline; }
+.season-buttons { top: 3px; right: 70px; }
+.chart { position: absolute; inset: 0; }
+/* The measures of the valuation chart, in its pane's top corner */
+.valuation-pick { position: absolute; z-index: 4; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; max-width: 60%; font-size: 11px; }
+.valuation-pick span { display: inline-flex; align-items: center; gap: 2px; }
+.valuation-pick i { font-style: normal; color: var(--muted); margin-right: 2px; }
+.valuation-pick button { height: 18px; padding: 0 5px; font-size: 11px; line-height: 1; }
+/* The axes of compared tickers on a log chart, which the page draws itself */
+.compare-axes { position: absolute; top: 0; right: 0; bottom: 0; display: flex; pointer-events: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.compare-axis { position: relative; overflow: hidden; border-left: 1px solid var(--line); pointer-events: auto; cursor: ns-resize; user-select: none; touch-action: none; }
+.compare-axis span { position: absolute; left: 0; right: 0; transform: translateY(-50%); padding: 0 4px; white-space: nowrap; line-height: 17px; color: var(--muted); }
+.compare-axis .head { top: 2px; transform: none; font-weight: 600; }
+.compare-axis .last { font-weight: 600; }
+.compare-axis .at { background: var(--panel); color: inherit; border: 1px solid var(--line); }
+.chart-area.with-economy .chart { bottom: 26px; }
+.chart-area.with-economy .scale { bottom: 29px; }
+.economy-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; display: flex; align-items: center; gap: 14px; padding: 0 10px; border-top: 1px solid var(--line); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.economy-bar label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.chart.drawing { cursor: crosshair; }
+.floating { position: absolute; z-index: 6; top: 8px; left: 8px; max-width: calc(100% - 90px); padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.floating .set { flex-wrap: wrap; gap: 6px; }
+.floating .more { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.floating .more .name { width: 62px; color: var(--muted); }
+.floating .more .grow { flex: 1; min-width: 140px; }
+/* Fib levels in two columns, as in TradingView's settings, one under the other where it is narrow */
+.fib-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 14px; margin-left: 68px; }
+.fib-level { display: inline-flex; align-items: center; gap: 4px; }
+.set input.fib-value, .fib-level input.fib-value { width: 62px; }
+.fib-levels > button { justify-self: start; }
+.set input.fib-fill { width: 110px; }
+.floating .nowrap { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.set input.text { width: 150px; }
+.set input.price { width: 84px; }
+.set input.time { width: auto; padding: 3px 5px; }
+.point { display: inline-flex; align-items: center; gap: 4px; }
+.points { display: grid; gap: 4px; max-height: 180px; overflow-y: auto; }
+.hint { pointer-events: none; color: var(--muted); }
+.warn { color: var(--warn); }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); z-index: 4; pointer-events: none; }
+.side { grid-area: 2 / 3 / 3 / 4; min-height: 0; overflow-y: auto; background: var(--panel); }
+.panel { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.row { display: flex; align-items: center; gap: 4px; }
+.row > .grow { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.active { background: var(--row); border-radius: 5px; }
+.num { font-variant-numeric: tabular-nums; text-align: right; }
+.muted { color: var(--muted); }
+/* RTH, EXT or 24/7 beside a trade */
+.session-tag { display: inline-block; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; font-size: 10px; font-weight: 400; line-height: 1.3; vertical-align: middle; color: var(--muted); white-space: nowrap; }
+.add { display: flex; gap: 4px; margin-top: 8px; }
+.add input, .add .grow { flex: 1; min-width: 0; }
+.ticket label { display: grid; grid-template-columns: 105px 1fr; align-items: center; margin-bottom: 6px; }
+.ticket p { margin: 6px 0; }
+.actions { display: flex; gap: 6px; }
+.ticket .actions button:first-child { flex: 1; }
+.problem { color: var(--sell); }
+.account { grid-area: 4 / 1 / 5 / 4; overflow: auto; background: var(--panel); padding: 8px 12px; }
+/* The Trading tab: the lower panel alone. The chart keeps its size behind it, unseen, and only an order ticket of the side panel
+   shows, floating. */
+.app.view-trading .main { visibility: hidden; grid-area: 2 / 1 / 5 / 4; }
+.app.view-trading .account { grid-area: 2 / 1 / 5 / 4; z-index: 1; }
+.app.view-trading .side { position: fixed; z-index: 8; top: 56px; right: 8px; width: 300px; max-height: calc(100vh - 70px); background: none; }
+.app.view-trading .side > :not(.ticket) { display: none !important; }
+.app.view-trading .side > .ticket { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 24px #0006; }
+/* Stays in view while the table below scrolls */
+.account > .panel-head { position: sticky; z-index: 2; top: -8px; left: 0; flex-wrap: wrap; justify-content: flex-start; gap: 4px 18px; margin: -8px 0 4px; padding: 8px 0 4px; background: var(--panel); }
+.sums { display: flex; flex-wrap: wrap; gap: 2px 7px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sums b { color: var(--text); }
+.sums b.up { color: var(--buy); }
+.sums b.down { color: var(--sell); }
+.sums b.total { color: var(--accent); }
+.history-head { position: sticky; left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-bottom: 4px; }
+.history-head .set button { padding-block: 2px; }
+.history-head .sums { gap: 2px 18px; }
+/* Headings stay in view below the panel's heading, and the tickers at the left, while the lists scroll */
+.account table thead th { position: sticky; top: var(--account-head, 0px); z-index: 2; background: var(--panel); }
+.account table td:first-child, .account table th:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); box-shadow: -12px 0 0 var(--panel); }
+.positions tr.child td:first-child { box-shadow: -12px 0 0 var(--panel); }
+.account > .panel-head { box-shadow: -12px 0 0 var(--panel), 12px 0 0 var(--panel); }
+.account table thead th:first-child { z-index: 3; }
+/* The whole row under the mouse, also the cells that stay in view while the table scrolls */
+.account table tbody tr:not(.more):hover > td { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.account table th[data-order] button { cursor: pointer; }
+/* One asset's closed positions as one */
+.history tr.total > td { font-weight: 600; border-bottom: 1px solid var(--line); vertical-align: top; }
+.history tr.total small { font-weight: 400; }
+.account .find { flex-wrap: wrap; }
+.account .find input { width: 130px; padding: 1px 8px; }
+.account .find button, .account .view-tabs button { padding-block: 1px; }
+.period input { margin-left: 4px; padding: 1px 4px; }
+.history-head .period { white-space: nowrap; }
+.account .ticker { display: inline-flex; align-items: center; padding: 0; font-weight: 600; }
+.period { color: var(--muted); white-space: nowrap; }
+.period select { padding: 2px 4px; }
+/* Otherwise the rows that come above it push the view to the end, where the next ones are drawn */
+.history .more { overflow-anchor: none; }
+.transfers td.note { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.transfers input { font: inherit; padding: 1px 4px; }
+.transfers input.amount { width: 9em; text-align: right; }
+.transfers input.rate { width: 6em; text-align: right; }
+.transfers input.currency { width: 3.5em; }
+.transfers input.note { width: 14em; }
+.transfers td button + button { margin-left: 4px; }
+.account .mode { padding-block: 1px; }
+.account table { width: 100%; border-collapse: collapse; }
+.account th { text-align: left; font-weight: 500; color: var(--muted); }
+.account th, .account td { padding: 3px 8px 3px 0; white-space: nowrap; }
+/* Keep the Close and Cancel buttons in view when the table is wider than the window */
+.account table:not(.history):not(.transfers) td:last-child { position: sticky; right: -12px; padding: 3px 12px 3px 8px; background: var(--panel); }
+.account .tab { padding: 3px 10px; border-radius: 5px; border: 1px solid transparent; }
+.account .tab[aria-pressed='true'] { color: var(--text); border-color: var(--accent); }
+.side-buy { color: var(--buy); }
+.side-sellShort { color: var(--sell); }
+.message { grid-column: 1 / -1; position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; gap: 10px; align-items: center; max-width: 80vw; padding: 8px 12px; background: var(--message); border: 1px solid var(--accent); border-radius: 6px; }
+.message.error { border-color: var(--sell); }
+/* Rows open their ticker with a click anywhere; a notification's row is framed for a moment */
+.account tr.clickable { cursor: pointer; }
+.account tr.focused > td { animation: focused 4s ease-out; }
+@keyframes focused { 0%, 60% { background: color-mix(in srgb, var(--alarm-frame) 28%, transparent); } 100% { background: transparent; } }
+.alerts { position: fixed; width: max-content; max-width: calc(100vw - 24px); z-index: 21; top: 100px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; max-height: 60vh; overflow-y: auto; padding: 12px 14px; background: var(--message); border: 2px solid var(--alarm); border-radius: 6px; box-shadow: 0 4px 24px #0006; }
+.alerts div { display: flex; align-items: center; gap: 10px; }
+.alerts b { flex: 1; font-size: 15px; }
+
+.up { color: var(--buy); }
+.down { color: var(--sell); }
+.watch-head { gap: 4px; }
+.watch-head select { flex: 1; min-width: 0; font-weight: 600; }
+.menu.right > div { left: auto; right: 0; }
+/* More never scrolls sideways: it has room for its scrollbar from the start, and what is too wide anyway wraps */
+.topbar .more-menu > div { width: max-content; overflow-x: hidden; scrollbar-gutter: stable; white-space: normal; overflow-wrap: anywhere; }
+.more-menu .group { grid-template-columns: minmax(0, 1fr); }
+.more-menu .group > *, .more-menu input, .more-menu select { min-width: 0; max-width: 100%; }
+.more-menu .set { flex-wrap: wrap; }
+.more-menu .indicator-list > div { min-width: 0; max-width: 100%; }
+.more-menu .indicator-list .switch { min-width: 0; }
+.menu > div > button { display: block; width: 100%; text-align: left; padding: 4px 6px; }
+.watchlist { max-height: 55vh; margin: 0 -8px; overflow-y: auto; scrollbar-gutter: stable; }
+.watch { position: relative; display: grid; grid-template-columns: 10px minmax(0, 1fr) var(--extra-columns,) var(--last-width, 70px) 52px 52px; gap: 4px; align-items: center; min-height: 24px; border-radius: 4px; font-size: 12px; }
+.watch:hover { background: color-mix(in srgb, var(--row) 55%, transparent); }
+.watch.active { background: var(--row); }
+.watch.heads, .watch.heads:hover { position: sticky; top: 0; z-index: 1; border-radius: 0; background: var(--panel); }
+.watch.section { display: flex; margin-top: 4px; border-bottom: 1px solid var(--line); border-radius: 0; }
+.watch.section .grow { flex: 1; min-width: 0; display: flex; gap: 6px; padding: 3px 2px; font-weight: 600; text-align: left; white-space: nowrap; }
+.watch.section .grow .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.watch.section .date { flex: none; padding-right: 4px; font-weight: normal; }
+.watchlist { container-type: inline-size; }
+/* Narrow: without Ext, or no name would show */
+@container (max-width: 250px) {
+  .watch { grid-template-columns: 10px minmax(0, 1fr) var(--extra-columns,) var(--last-width, 66px) 52px; }
+  .watch > .ext-col { display: none; }
+  /* Then the change has Ext's frames, and the list's edge */
+  .watch .change { margin-right: 1px; }
+  .watch.has-levels .row-buttons { right: 57px; }
+  .watch :is(.ext-near-stop, .ext-near-profit, .ext-near-alarm, .ext-near-order, .ext-near-manual) { outline: var(--near-width, 1px) var(--near-line, solid) var(--frame); outline-offset: calc(-1 * var(--near-width, 1px)); }
+}
+/* Room for the menu of periods in a short list */
+.watchlist:has(.period[open]) { min-height: 140px; }
+.selection { display: flex; align-items: center; gap: 4px; margin: 0 -4px 4px; font-size: 12px; }
+.selection span { flex: 1; min-width: 0; }
+.selection button { padding: 2px 6px; white-space: nowrap; }
+.move-to { display: grid; align-content: start; overflow-y: auto; min-height: 0; }
+.move-to button { padding: 6px 8px; text-align: left; }
+.move-to button:hover { background: var(--on); }
+.watch.openable { cursor: pointer; }
+.watch.picked { background: color-mix(in srgb, var(--row) 80%, transparent); }
+.watch.selected, .watch.selected:hover { background: var(--on); }
+.watch .label.long { color: var(--buy); }
+.watch .label.short { color: var(--sell); }
+.watch .label.long.no-leverage { color: var(--buy-light); }
+.watch .label.short.no-leverage { color: var(--sell-light); }
+.watch .label.ordered { font-weight: 700; }
+/* Over the logo's edge and the gap after it: names have no room to spare */
+.watch button.ticker, .watch .unpriced { position: relative; }
+.watch .marks { position: absolute; left: 14px; top: 0; bottom: 0; display: flex; flex-direction: column-reverse; justify-content: space-between; padding-block: 1px; color: var(--muted); }
+.watch .marks > span { display: flex; background: var(--panel); border-radius: 2px; }
+.watch .marks > [aria-label$='alarm'], .watch .marks > [aria-label$='alarms'] { color: var(--alarm); }
+/* Room to click beside the name, also left of the buttons */
+.watch .unpriced { grid-column: 2 / -1; display: flex; align-items: center; min-width: 0; padding-right: 72px; }
+.watch .unpriced .ticker { min-width: 0; }
+/* In the gap before the logo: ▸ always, ▾ only under the mouse */
+.watch .sub-fold { position: absolute; left: 9px; top: 50%; translate: 0 -50%; font-size: inherit; font-weight: 600; line-height: 12px; color: var(--muted); opacity: 0; pointer-events: none; }
+.watch:hover .sub-fold, .watch .sub-fold.closed { opacity: 1; }
+/* Subitems hang from the ticker above */
+.watch.sub > .ticker, .watch.sub > .unpriced { margin-left: 6px; }
+.watch.sub::before { content: ''; position: absolute; left: 16px; top: 0; bottom: 0; border-left: 1px solid var(--muted); opacity: 0.6; pointer-events: none; }
+.watch.sub::after { content: ''; position: absolute; left: 16px; top: 50%; width: 4px; border-top: 1px solid var(--muted); opacity: 0.6; pointer-events: none; }
+.watch.sub.end-sub::before { bottom: 50%; }
+.watch .last, .watch .ext, .watch .change { padding-inline: 2px; }
+/* The longest price, measured for the width of Last (components/Watchlist.tsx) */
+.watch .last-sizer { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; width: max-content; }
+.watch .ext, .watch .change { position: relative; border-radius: 3px; }
+/* The edge falls between pixels at 125 % scaling */
+.watch .ext { margin-right: 1px; }
+/* Only one around a number, of the level that counts most. Inside the cell, as Ext's ends at the list's edge, which cut it off.
+   Red stop loss, green take profit, orange alarm, blue order or automatic waiting order, cyan other waiting order. */
+.watch :is(.near-stop, .near-profit, .near-alarm, .near-order, .near-manual) { outline: var(--near-width, 1px) var(--near-line, solid) var(--frame); outline-offset: calc(-1 * var(--near-width, 1px)); }
+.near-stop, .ext-near-stop { --frame: var(--sell); }
+.near-profit, .ext-near-profit { --frame: var(--buy); }
+.near-alarm, .ext-near-alarm { --frame: var(--alarm-frame); }
+.near-order, .ext-near-order { --frame: var(--accent); }
+.near-manual, .ext-near-manual { --frame: var(--manual-frame); }
+/* On W% and 1W: dashed is what is only the week's, solid what is also today's */
+.of-week { --near-line: dashed; }
+/* Thicker: expected today, not only on the next trading day */
+.by-today, .this-week { --near-width: 2px; }
+/* The same in the account's tables around the level, with its chance below: also for orders (blue) and alarms (orange) */
+.account .level { display: inline-block; padding: 1px 4px; margin: -1px -4px; border-radius: 3px; position: relative; }
+.account .level small { display: block; color: var(--muted); font-size: 11px; line-height: 1.2; }
+.account .level[class*='near-'] small { color: var(--text); }
+.account .level.hideable { cursor: pointer; }
+.account :is(.near-stop, .near-profit, .near-alarm, .near-order, .near-manual) { outline: var(--near-width, 1px) var(--near-line, solid) var(--frame); outline-offset: calc(-1 * var(--near-width, 1px)); }
+.watch .longer-period { font-weight: 700; }
+.watch .period { position: relative; }
+.watch .period summary { list-style: none; cursor: pointer; white-space: nowrap; border-radius: 3px; }
+.watch .period summary::after { content: '▾'; margin-left: 2px; font-size: 9px; }
+/* As the W and ↓ headers (the user's wish, 2026-12-19) */
+.watch .period summary:hover, .watch .period[open] summary { color: var(--text); background: var(--row); }
+.watch .period > div { position: absolute; z-index: 3; top: 100%; right: 0; display: grid; min-width: 52px; padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; outline: none; }
+.watch .period button { padding: 3px 8px; color: var(--text); text-align: right; }
+.watch .period button[aria-pressed='true'] { background: var(--on); }
+.watch .ticker { display: flex; align-items: center; padding: 3px 2px; text-align: left; overflow: hidden; white-space: nowrap; }
+.watch .label { overflow: hidden; text-overflow: ellipsis; }
+.watch a.ticker, .watch span.ticker { color: var(--muted); text-decoration: none; }
+.watch span.ticker { grid-column: 2 / -1; }
+.watch .parts { color: var(--text); }
+/* The same frame as a button has: here it also shows what opens TradingView and where the notes begin */
+.watch a.ticker { border: 1px solid transparent; border-radius: 5px; }
+.watch a.ticker:hover { color: var(--text); border-color: var(--accent); }
+.watch .original { grid-column: span 2; padding-left: 8px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.watch .original:hover { color: var(--text); }
+/* A ticker that isn't available on eToro */
+.off-etoro { display: inline-block; flex: none; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: #ff9800; vertical-align: middle; }
+.watch .row-buttons { position: absolute; right: 0; display: flex; background: var(--row); border-radius: 5px; opacity: 0; }
+.watch .row-buttons button { min-width: 22px; padding: 1px 5px; text-align: center; }
+.watch:hover .row-buttons, .watch .row-buttons:has(:focus-visible) { opacity: 1; }
+/* Left of a frame in the last column, as they take clicks and ✕ removes the ticker */
+.watch.has-levels:has(> .ext) .row-buttons { right: 57px; }
+.watch .flag { align-self: stretch; padding: 0; border: 0; border-radius: 0; }
+.watch .flag::before { content: ''; display: block; width: 9px; height: 13px; background: currentColor; clip-path: polygon(0 0, 100% 0, 65% 50%, 100% 100%, 0 100%); }
+.watch .flag.old::before { opacity: 0.5; }
+.watch .flag.none { color: var(--muted); opacity: 0; }
+.watch:hover .flag.none, .watch .flag.none:focus-visible { opacity: 0.45; }
+.watch { user-select: none; }
+.watch.dragged { opacity: 0.45; }
+.drop { box-shadow: 0 -2px 0 var(--accent); }
+.watchlist .end { height: 2px; }
+.logo { flex: none; margin-right: 6px; border-radius: 50%; vertical-align: middle; object-fit: cover; }
+.logo.letter { display: inline-grid; place-items: center; background: var(--line); color: var(--muted); font-weight: 600; line-height: 1; }
+.logo-pair { position: relative; display: inline-block; flex: none; margin-right: 6px; vertical-align: middle; }
+.logo-pair .logo { position: absolute; top: 0; left: 0; margin: 0; }
+.logo-pair .logo + .logo { top: auto; left: auto; right: 0; bottom: 0; }
+.tickers li .logo, .tickers li .logo-pair { margin: 0; }
+.favorites { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.favorites button { width: 28px; height: 28px; padding: 0; border-radius: 50%; line-height: 1; }
+.favorites button[aria-pressed='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.star { border-color: transparent; background: none; padding: 4px; font-size: 15px; line-height: 1; }
+.star[aria-pressed='true'] { background: none; border-color: transparent; color: var(--warn); }
+.fold { padding-left: 0; font-weight: inherit; text-align: left; overflow-wrap: anywhere; }
+.flags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 4px 10px 6px; }
+.flags button { min-width: 20px; height: 20px; padding: 0 6px; font-size: 11px; line-height: 1; }
+.flags button[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 1px; }
+.account th.num, .account td.num { padding-right: 16px; text-align: right; }
+.positions th button { padding: 0; font-weight: 500; color: inherit; }
+.positions th[aria-sort] { color: var(--accent); }
+.positions small, .alarms small { display: block; font-size: 11px; line-height: 1.2; }
+.positions .asset { display: flex; align-items: center; padding: 0; text-align: left; line-height: 1.25; }
+.positions .asset small { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.positions .asset-cell { display: flex; align-items: center; gap: 2px; }
+.positions .expander { width: 18px; flex: none; padding: 0; text-align: center; }
+.positions .asset-cell.child { padding-left: 20px; font-size: 12px; }
+.positions tr.group td { font-weight: 500; }
+.positions tr.child td { background: var(--row); font-size: 12px; }
+.tickers .set input.grow { flex: 1; width: auto; min-width: 0; }
+.tickers li button { padding: 0 6px; }
+.import .notes label { display: block; }
+
+/* The right panel: the tabs, then one view that takes the rest of the height */
+.side-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--line); }
+.side-tabs button { padding: 4px 5px; font-size: 12px; border-radius: 5px 5px 0 0; color: var(--muted); }
+.side-tabs button[aria-pressed='true'] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+@media (min-width: 801px) {
+  .side { display: flex; flex-direction: column; }
+  .side > .panel, .side-tabs { flex: none; }
+  .side-view { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  .side-view > .panel { flex: none; }
+  .side-view > .panel:has(> .watchlist, > .notes) { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 200px; }
+  .side-view > .panel > .watchlist, .side-view > .panel > .notes { flex: 0 1 auto; min-height: 0; max-height: none; }
+}
+.side-tabs[hidden], .side-view[hidden] { display: none; }
+/* Zacks' five shades (sampled from its site): as they are where filled, adjusted as text so that they can be read on the theme */
+:root { --zacks-1: #3ecf4a; --zacks-2: #2e9e42; --zacks-3: #ec9c01; --zacks-4: #cc6666; --zacks-5: #ff3d3d; }
+:root[data-theme='light'] { --zacks-1: #047f0f; --zacks-2: #086218; --zacks-3: #9a6500; --zacks-4: #800101; --zacks-5: #d30d0d; }
+.zr1 { color: var(--zacks-1); }
+.zr2 { color: var(--zacks-2); }
+.zr3 { color: var(--zacks-3); }
+.zr4 { color: var(--zacks-4); }
+.zr5 { color: var(--zacks-5); }
+/* The rank beside "Zacks", filled on the day of a change */
+.zacks-mark { font-weight: 700; border-radius: 3px; padding: 0 3px; }
+.zacks-mark.changed { color: #fff; }
+.zacks-mark.changed.zr1 { background: #048910; }
+.zacks-mark.changed.zr2 { background: #086218; }
+.zacks-mark.changed.zr3 { background: #ec9c01; color: #11151c; }
+.zacks-mark.changed.zr4 { background: #800101; }
+.zacks-mark.changed.zr5 { background: #e10d0d; }
+.zacks-history { width: 100%; border-collapse: collapse; }
+.zacks-history th, .zacks-history td { padding: 3px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.etoro-lists summary { cursor: pointer; padding: 4px 0; font-weight: 600; }
+.etoro-lists details > button { display: flex; gap: 6px; align-items: center; width: 100%; padding: 3px 0; text-align: left; }
+.etoro-lists details > button .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.about ul { margin: 0 0 8px; padding: 0; list-style: none; }
+.about p { margin: 0 0 8px; }
+.about-text { white-space: pre-line; overflow-wrap: anywhere; }
+/* The bar at the top stays one row and hides no button but the timeframes, which have their menu: it gets closer, the switches lose their words,
+   then the timeframes go. The widths are what the buttons need with every timeframe and six indicators, so measure again after adding one. */
+/* Closer together, so that six indicators have room */
+@media (max-width: 1869px) {
+  .topbar { --bar-gap: 8px; }
+  .topbar .set button { padding-inline: 6px; }
+}
+/* Closer still, so that the name keeps its room. Up to 800 the bar wraps, so there is room for all of these. */
+@media (min-width: 800.02px) and (max-width: 1679px) {
+  .topbar .compare-word { display: none; }
+  .topbar .intervals { gap: 2px; }
+  .topbar .intervals > button { padding-inline: 4px; }
+}
+/* Icons alone */
+@media (max-width: 1551px) {
+  .topbar .show-word { display: none; }
+}
+/* Last, the menu alone, which then says the interval in use */
+@media (max-width: 1069px) {
+  .topbar .intervals > button { display: none; }
+  .topbar .interval-menu { height: var(--bar-row); }
+  .topbar .interval-menu .current-interval { display: inline; }
+}
+/* With the Chart and Trading tabs the bar needs about 100 px more */
+@media (min-width: 800.02px) and (max-width: 1199px) {
+  .topbar:has(.view-tabs) .intervals > button { display: none; }
+  .topbar:has(.view-tabs) .interval-menu { height: var(--bar-row); }
+  .topbar:has(.view-tabs) .interval-menu .current-interval { display: inline; }
+}
+@media (min-width: 800.02px) and (max-width: 869px) {
+  .topbar:has(.view-tabs) { --bar-gap: 4px; }
+  .topbar .view-tabs button { padding-inline: 4px; }
+}
+@media (max-width: 800px) {
+  .topbar { flex-wrap: wrap; }
+  .topbar > .wide { flex: none; height: auto; overflow: visible; }
+  .topbar > .wide::before { content: none; }
+  .topbar > .set { max-width: 100%; flex-wrap: wrap; }
+  .app, .app.no-side, .app.no-bottom { height: auto; grid-template: auto 60vh auto auto / minmax(0, 1fr); }
+  .splitter { display: none; }
+  .side { grid-area: 3 / 1 / 4 / 2; }
+  .account, .app.view-trading .account { grid-area: 4 / 1 / 5 / 2; }
+  .app.view-trading .main { display: none; }
+  .app.view-trading .account { grid-area: 2 / 1 / 3 / 2; }
+}
+
+/* Details of a closed position, on hover over its marker */
+.close-tip { position: absolute; z-index: 7; display: grid; gap: 2px; padding: 6px 8px; width: max-content; max-width: 300px; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); pointer-events: none; }
+.close-tip .title { font-size: 13px; font-weight: 600; }
+.close-tip .tip-icon { margin-right: 5px; vertical-align: -1px; }
+.hint-box { position: fixed; z-index: 40; display: block; max-width: min(440px, 90vw); white-space: pre-line; overflow-wrap: anywhere; }
+.hint-box .hint-title { margin-bottom: 2px; font-size: 13px; font-weight: 600; }
+.hint-box .hint-action { color: var(--muted); }
+.hint-sub { display: block; padding-left: 12px; color: var(--muted); }
+/* The stop-loss rays' colours (#673ab7, with added margin #9c27b0), lighter shades of them in dark mode */
+.hint-tone-stopLoss { color: var(--stop-text); } .hint-tone-marginStop { color: var(--margin-stop-text); } .hint-tone-takeProfit { color: var(--profit-text); } .hint-tone-alarm { color: var(--alarm-frame); }
+.hint-tone-trigger, .hint-tone-auto { color: var(--accent); } .hint-tone-manual { color: var(--manual-frame); }
+.hint-box b { font-weight: 600; }
+.hint-box .hint-sep, .close-tip .hint-sep, .ticker-tip .hint-sep { margin: 5px 0; border: 0; border-top: 1px solid var(--line); }
+.close-tip .hint-sep { margin: 3px 0; }
+/* The top bar ticker's hint, with the watchlist's cells (components/TradingApp.tsx, TickerColumns in components/WatchColumns.tsx) */
+.ticker-tip { position: fixed; z-index: 30; max-width: min(440px, 90vw); gap: 6px; }
+.ticker-tip .tip-lines { white-space: pre-wrap; }
+.ticker-tip .ticker-columns { display: grid; grid-template-columns: max-content 1fr; gap: 3px 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.ticker-tip .ticker-columns .title { grid-column: 1 / -1; font-weight: 600; }
+/* A W state: title and description in the hints' two fonts */
+.ticker-tip .sig-title { display: block; font-size: 13px; font-weight: 600; }
+.ticker-tip .sig-text { display: block; }
+/* The cells in one column as wide as the widest, the texts beside them */
+.ticker-tip .watch.tip-row { display: contents; }
+.ticker-tip .tip-cell { display: flex; justify-content: flex-end; align-items: flex-start; }
+.ticker-tip .tip-cell > * { width: auto; overflow: visible; }
+.ticker-tip .tip-text { white-space: pre-line; }
+.ticker-tip .tip-text b { font-weight: 600; }
+.ticker-tip .tip-line { display: block; }
+/* A line across both columns, before MA */
+.ticker-tip .tip-sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 2px 0; }
+.ticker-tip .cap-square { display: inline-block; align-self: center; border-radius: 1px; }
+/* Time since the last earnings, against the time to the next */
+.ticker-tip .earnings-bar { display: inline-block; align-self: center; width: 36px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.ticker-tip .earnings-bar > span { display: block; height: 100%; background: var(--accent); }
+/* Margin window */
+.margin .tickers-body { height: auto; max-height: 85vh; }
+.margin .tickers-body input:not([type='checkbox']) { width: 110px; padding: 5px 8px; }
+.margin .table-wrap { overflow: auto; }
+.margin table { width: 100%; border-collapse: collapse; }
+.margin th, .margin td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; vertical-align: top; }
+.margin td.when { white-space: normal; }
+.margin .was { display: block; color: var(--muted); }
+.margin .next { display: block; }
+.margin th.num, .margin td.num { text-align: right; }
+.margin th { font-weight: normal; color: var(--muted); }
+.margin tr.chosen td:first-child { font-weight: 600; }
+.margin .grow-right { margin-left: auto; }
+.margin-actions { justify-content: flex-end; flex-wrap: wrap; }
+.margin-actions .muted { margin-right: auto; }
+/* Window with the styles of the chart */
+.tickers.styles { box-sizing: border-box; width: 100%; max-width: 100%; }
+.styles .tickers-body { box-sizing: border-box; width: 100%; height: 85vh; max-height: none; }
+.styles .table-wrap { overflow: auto; }
+.styles table { width: 100%; border-collapse: collapse; }
+.styles td, .styles th { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.styles td:first-child { min-width: 130px; white-space: normal; }
+.styles th { font-weight: normal; color: var(--muted); }
+.styles input[type='number'] { width: 60px; }
+.styles td.preview { width: 40%; min-width: 80px; }
+.styles .preview div { display: flex; gap: 6px; }
+.styles .preview svg { flex: 1; width: 60px; min-width: 60px; height: 20px; border-radius: 3px; }
+.levels-form label { display: grid; grid-template-columns: 1fr 120px; align-items: center; margin-bottom: 6px; }
+.levers { display: flex; flex-wrap: wrap; gap: 4px; }
+.levers button { min-width: 34px; padding: 3px 6px; }
+.ticket label.check { display: flex; gap: 6px; }
+button.primary { background: var(--on); border-color: var(--accent); }
+td.editable { cursor: cell; }
+td.editable:hover { text-decoration: underline dotted; }
+
+/* The watchlist's own columns, between the name and Last (components/WatchColumns.tsx) */
+.watch .xcol-wrap { display: flex; align-items: center; justify-content: flex-end; min-width: 0; overflow: hidden; }
+.watch .xcol.head { display: flex; justify-content: center; font-size: 11px; white-space: nowrap; }
+.watch .xcol.head.streak, .watch .xcol.head.drawdown, .watch .xcol.head.target { justify-content: flex-end; padding-right: 2px; }
+/* Lines before and after the added columns, in the middle of the grid's gaps of 4px, the row's full height */
+.watch { --col-line: color-mix(in srgb, var(--muted) 55%, transparent); }
+.watch > :is(.xcol-wrap, .xcol.head):is(.first-col, .last-col) { align-self: stretch; align-items: center; }
+.watch > :is(.xcol-wrap, .xcol.head).first-col { margin-left: -3px; padding-left: 2px; border-left: 1px solid var(--col-line); }
+.watch > :is(.xcol-wrap, .xcol.head).last-col { margin-right: -3px; padding-right: 2px; border-right: 1px solid var(--col-line); }
+:is(.watch, .filter-options) .xcol.icon { display: flex; width: 100%; justify-content: center; }
+.watch .xcol.pending { width: 100%; text-align: center; color: var(--muted); }
+:is(.watch, .filter-options) .xcol.num { width: 100%; padding-inline: 1px; text-align: right; white-space: nowrap; }
+/* A class, not a price: the number in a square frame of its colour (green or red = profit of a share's company) */
+:is(.watch, .filter-options) .xcol.num.risk { text-align: center; font-weight: 600; }
+:is(.watch, .filter-options) .xcol.num.risk:not(:empty) {
+  box-sizing: border-box; width: 13px; height: 13px; flex: none; padding: 0; border: 0.5px solid color-mix(in srgb, currentColor 65%, transparent); border-radius: 2px;
+  font-size: 10px; line-height: 11px; font-variant-numeric: tabular-nums;
+}
+/* 1–3 filled, the digit in the background's colour; the fill toned down towards the background so that the squares don't take
+   attention from the rest of the list; 4 (D) keeps the frame (the user's wishes) */
+:is(.watch, .filter-options) .xcol.num.risk.filled { color: var(--bg); border-color: transparent; }
+:is(.watch, .filter-options) .xcol.num.risk.filled.green { background: color-mix(in srgb, var(--buy) 55%, var(--bg)); }
+:is(.watch, .filter-options) .xcol.num.risk.filled.red { background: color-mix(in srgb, var(--sell) 55%, var(--bg)); }
+/* Without a profit's colour (a set category of a fund or foreign company) */
+:is(.watch, .filter-options) .xcol.num.risk.filled:not(.green):not(.red) { background: color-mix(in srgb, var(--muted) 55%, var(--bg)); }
+.watch .xcol.num.risk.risk-pick { cursor: pointer; }
+.watch .xcol.num.risk.pending { border-color: transparent; color: var(--muted); font-weight: 400; }
+/* Without an estimate: an empty square that can still be clicked (an empty cell had no height: ODL.WA, 2026-12-19) */
+.watch .xcol.num.risk.risk-pick:empty { box-sizing: border-box; width: 13px; height: 13px; flex: none; border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 2px; }
+.watch .xcol.num.risk.risk-pick:empty:hover, .watch .xcol.num.risk.risk-pick.pending:hover { outline: 1px dashed var(--muted); outline-offset: -1px; }
+/* The R cell's menu: DEGIRO's category set by hand */
+.risk-menu { position: fixed; z-index: 60; display: flex; gap: 3px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); }
+.risk-menu button { min-width: 24px; padding: 2px 6px; font-weight: 600; }
+.risk-menu button.active { outline: 1px solid var(--accent); }
+.risk-menu button.estimate { font-weight: 400; white-space: nowrap; }
+.watch .xcol.streaks { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 11px; }
+:is(.watch, .filter-options) .xcol.yellow { color: var(--col-yellow); }
+:is(.watch, .filter-options) .xcol.orange { color: var(--col-orange); }
+:is(.watch, .filter-options) .xcol.pink { color: var(--col-pink); }
+:is(.watch, .filter-options) .xcol.light-green { color: var(--col-light-green); }
+/* Icons have their own shades (--icon-*), text keeps the darker ones */
+:is(.watch, .filter-options) .xcol.icon.yellow { color: var(--icon-yellow); }
+:is(.watch, .filter-options) .xcol.icon.orange { color: var(--icon-orange); }
+:is(.watch, .filter-options) .xcol.icon.pink { color: var(--icon-pink); }
+:is(.watch, .filter-options) .xcol.icon.light-green { color: var(--icon-light-green); }
+.watch .xcol.head.settable { cursor: pointer; border-radius: 3px; }
+.watch .xcol.head.settable:hover, .watch .xcol.head.settable[aria-expanded='true'] { color: var(--text); background: var(--row); }
+/* Settings of a column, from its header: W's swings, the drawdown's colours */
+.head-menu { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 6px; width: 240px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); font-size: 12px; }
+.head-menu-title { font-weight: 600; }
+.head-menu label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.head-menu label.check { justify-content: flex-start; }
+.head-menu input[type='number'] { width: 52px; text-align: right; }
+.head-menu .with-unit { display: flex; align-items: center; gap: 3px; }
+.head-menu .swatch.green { color: var(--buy); font-weight: 600; }
+.head-menu .swatch.yellow { color: var(--col-yellow); font-weight: 600; }
+.head-menu-note { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.head-menu button { align-self: flex-end; padding: 2px 10px; }
+/* A filtered column's header: the accent's colour and a line under it */
+.watch .xcol.head.filtered { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.head-menu-line { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--line); }
+.head-menu input[type='text'] { width: 52px; text-align: right; }
+/* The filter's values: the column's icons, ticked */
+.filter-options { display: grid; gap: 2px; max-height: 50vh; overflow-y: auto; }
+.head-menu .filter-options label.check { gap: 6px; }
+.filter-options .xcol.icon, .filter-options .viewed { width: 14px; flex: none; }
+.filter-options .xcol.num.risk { display: inline-block; width: 13px; flex: none; }
+.filter-options .xcol.num.risk:empty { box-sizing: border-box; height: 13px; border: 1px dashed var(--line); border-radius: 2px; }
+/* Above the list while filters are set */
+.filter-bar { display: flex; align-items: center; gap: 6px; margin: 0 -4px 4px; padding: 2px 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 12px; }
+.filter-bar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-bar button { padding: 1px 6px; color: var(--accent); }
+/* A preset in the list's menu: its name, then rename and delete */
+.menu .preset { display: flex; align-items: center; }
+.menu .preset > .check { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menu .preset > button:not(.check) { padding: 2px 5px; }
+:is(.watch, .filter-options) .xcol.cyan { color: var(--col-cyan); }
+:is(.watch, .filter-options) .xcol.red { color: var(--sell); }
+:is(.watch, .filter-options) .xcol.green { color: var(--buy); }
+:is(.watch, .filter-options) .viewed { display: flex; width: 100%; justify-content: center; padding: 0; border: 0; }
+:is(.watch, .filter-options) .viewed .square { position: relative; display: block; width: 10px; height: 10px; border-radius: 50%; }
+:is(.watch, .filter-options) .viewed .square.none { border: 1px solid var(--line); }
+.head-menu .filter-options .viewed { width: 14px; flex: none; }
+:root[data-theme='light'] :is(.watch, .filter-options) .viewed .square:not(.none) { box-shadow: inset 0 0 0 1px #0004; }
+:is(.watch, .filter-options) .viewed .earnings-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; translate: -50% -50%; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #0008; }
+.menu .menu-group { display: grid; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.menu .menu-group > .muted { padding: 2px 6px; font-size: 11px; }
+/* The watchlist's groups of columns: their names, the columns indented below */
+.menu .column-group { display: grid; }
+.menu .menu-group .column-group > .check:not(.group-name) { padding-left: 22px; }
+.menu .column-group > span.group-name { padding: 4px 6px 2px; font-weight: 600; }
+.menu .column-group > button.group-name { font-weight: 600; }
+/* Without the group Price: no Last, change or Ext (components/Watchlist.tsx) */
+.watchlist.no-price .watch { grid-template-columns: 10px minmax(0, 1fr) var(--extra-columns,); }
+.watchlist.no-price .watch > :is(.last, .last-head, .change, .ext-col, .original, .period) { display: none; }
+.watchlist.no-price .watch.has-levels .row-buttons { right: 0; }
+.menu .menu-group .check { display: block; width: 100%; text-align: left; padding: 4px 6px; white-space: nowrap; }
+
+.log-link { color: inherit; text-decoration: underline; }
+
+/* The O column: the weekly RSI on the colour of the weekly MACD histogram bar (the variables are set from the chart's styles) */
+.xcol.num.osc { display: inline-block; width: 18px; border-radius: 3px; font-size: 10px; line-height: 14px; min-height: 14px; text-align: center; }
+.xcol.num.osc.none { border: 1px solid var(--line); }
+.xcol.num.osc.up { background: var(--macd-up); color: var(--macd-up-text); }
+.xcol.num.osc.upBack { background: var(--macd-upBack); color: var(--macd-upBack-text); }
+.xcol.num.osc.down { background: var(--macd-down); color: var(--macd-down-text); }
+.xcol.num.osc.downBack { background: var(--macd-downBack); color: var(--macd-downBack-text); }

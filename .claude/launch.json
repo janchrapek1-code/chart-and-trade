@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "app", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000, "url": "http://127.0.0.1:3000" },
+    { "name": "web-only", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:web"], "port": 3000, "url": "http://127.0.0.1:3000" }
+  ]
+}
